@@ -1,0 +1,411 @@
+---
+const phrases = [
+  "email delivery",
+  "sending IPs",
+  "delivery queues",
+  "DKIM keys",
+  "infrastructure",
+  "IP warmup",
+  "webhooks",
+  "sending rates",
+  "data",
+  "IP pools",
+  "delivery events",
+  "TLS policy",
+  "API keys",
+];
+const rows = [...phrases, ...phrases];
+---
+
+<h2>
+  <span>Take control</span>
+  <span>of your</span>
+  <span class="slot">
+    <span class="summary">{new Intl.ListFormat("en").format(phrases)}.</span>
+    <span class="wheel" aria-hidden="true">
+      <span class="axis">
+        <span class="drum entering" style={`--n: ${rows.length}`}>
+          {rows.map((phrase, i) => (
+            <span class:list={["row", { on: i === 0 }]} style={`--i: ${i}`}><span>{phrase}.</span></span>
+          ))}
+        </span>
+      </span>
+      <span class="hit"></span>
+    </span>
+  </span>
+</h2>
+
+<script>
+  const slot = document.querySelector<HTMLElement>(".values .slot")!;
+  const wheel = slot.querySelector<HTMLElement>(".wheel")!;
+  const drum = slot.querySelector<HTMLElement>(".drum")!;
+  const hit = slot.querySelector<HTMLElement>(".hit")!;
+  const rows = [...drum.children] as HTMLElement[];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const short = matchMedia("(max-height: 500px)");
+  const count = rows.length;
+  const firstTurn = performance.now() + 2700;
+
+  let pos = 0;
+  let speed = 0;
+  let goal = 0;
+  let stiffness = 0;
+  let active = 0;
+  let frame = 0;
+  let queued = 0;
+  let last = 0;
+  let timer = 0;
+  let idle = 0;
+  let lead = 1;
+  let line = 30;
+  let seen = false;
+  let hovering = false;
+  let roll: { animation: Animation; outgoing: HTMLElement } | undefined;
+  let from = 0;
+  let drag: { y: number; start: number; started: number; moves: number[][] } | undefined;
+
+  const turn = (at: number) => `rotateX(${(at * 360) / count}deg)`;
+
+  function paint() {
+    drum.style.transform = turn(pos);
+    const next = ((Math.round(pos) % count) + count) % count;
+    if (next === active) return;
+    rows[active].classList.remove("on");
+    rows[next].classList.add("on");
+    active = next;
+  }
+
+  function queue() {
+    queued ||= requestAnimationFrame(() => {
+      queued = 0;
+      paint();
+    });
+  }
+
+  function wrap() {
+    if (pos >= 0 && pos < count) return;
+    pos -= Math.floor(pos / count) * count;
+    drum.style.transform = turn(pos);
+  }
+
+  function free() {
+    return !reduced.matches && !document.hidden && seen && !hovering && !drag && !frame && !roll && !idle;
+  }
+
+  function schedule(delay: number) {
+    clearTimeout(timer);
+    if (drum.classList.contains("entering")) delay = Math.max(delay, firstTurn - performance.now());
+    timer = free() ? window.setTimeout(advance, delay) : 0;
+  }
+
+  function endRoll() {
+    if (!roll) return;
+    roll.outgoing.style.visibility = "";
+    delete wheel.dataset.outgoing;
+    roll = undefined;
+  }
+
+  function advance() {
+    timer = 0;
+    if (!free()) return;
+    drum.classList.remove("entering");
+    const began = performance.now();
+    const outgoing = rows[active];
+    wheel.dataset.outgoing = outgoing.textContent;
+    outgoing.style.visibility = "hidden";
+    from = pos;
+    pos = Math.round(pos) + 1;
+    paint();
+    const animation = drum.animate([{ transform: turn(from) }, { transform: turn(pos) }], {
+      duration: 620,
+      easing: "cubic-bezier(.33, 1, .67, 1)",
+    });
+    roll = { animation, outgoing };
+    animation.onfinish = () => {
+      endRoll();
+      wrap();
+      schedule(1500 - (performance.now() - began));
+    };
+  }
+
+  function halt() {
+    drum.classList.remove("entering");
+    clearTimeout(timer);
+    timer = 0;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (!roll) return;
+    const value = getComputedStyle(drum).transform;
+    const m = value.slice(value.indexOf("(") + 1, -1).split(",").map(Number);
+    const at = m.length === 16 ? (Math.atan2(m[6], m[5]) * count) / (2 * Math.PI) : 0;
+    pos = at + Math.round((from + 0.5 - at) / count) * count;
+    roll.animation.cancel();
+    endRoll();
+    paint();
+  }
+
+  function settle(target: number, initial: number, strength: number) {
+    goal = target;
+    speed = initial;
+    stiffness = strength;
+    last = 0;
+    if (!frame) frame = requestAnimationFrame(spring);
+  }
+
+  function spring(now: number) {
+    const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
+    last = now;
+    const offset = pos - goal;
+    const pull = speed + stiffness * offset;
+    const decay = Math.exp(-stiffness * dt);
+    pos = goal + (offset + pull * dt) * decay;
+    speed = (speed - pull * stiffness * dt) * decay;
+    if (Math.abs(pos - goal) < 5e-4 && Math.abs(speed) < 0.05) {
+      pos = goal;
+      frame = 0;
+      paint();
+      wrap();
+      schedule(1900);
+      return;
+    }
+    paint();
+    frame = requestAnimationFrame(spring);
+  }
+
+  function measure() {
+    line = parseFloat(getComputedStyle(slot).lineHeight) || line;
+  }
+
+  hit.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button > 0 || reduced.matches) return;
+    if (event.pointerType === "touch" && short.matches) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    halt();
+    measure();
+    hit.setPointerCapture(event.pointerId);
+    drag = { y: event.clientY, start: pos, started: event.timeStamp, moves: [[event.timeStamp, pos]] };
+  });
+
+  hit.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    pos = drag.start + (drag.y - event.clientY) / line;
+    drag.moves.push([event.timeStamp, pos]);
+    if (drag.moves.length > 12) drag.moves.shift();
+    queue();
+  });
+
+  function release(event: PointerEvent) {
+    if (!drag) return;
+    const { moves, start, started } = drag;
+    drag = undefined;
+    let index = moves.length - 1;
+    const [end, at] = moves[index];
+    const held = event.timeStamp - end;
+    if (held >= 80 || !index || event.type === "pointercancel") {
+      settle(Math.round(pos), 0, 22);
+      return;
+    }
+    while (index > 0 && end - moves[index - 1][0] <= 50) index--;
+    if (index === moves.length - 1 && index > 0 && end - moves[index - 1][0] <= 100) index--;
+    const [begin, origin] = moves[index];
+    const span = (end - begin) / 1000;
+    const velocity = span > 0.008 ? (at - origin) / span : 0;
+    const rate = Math.abs(velocity);
+    const travel = pos - start;
+    let coast = rate * 0.11;
+    if (end - started < 160 && held < 40 && velocity * travel > 0) {
+      const burst = Math.min(1, Math.max(0, (rate - 10) / 7));
+      coast = Math.max(coast, Math.abs(travel) * 1.45 * burst);
+    }
+    let target = Math.round(pos + Math.sign(velocity) * coast);
+    if (velocity > 1.5) target = Math.max(target, Math.ceil(pos));
+    if (velocity < -1.5) target = Math.min(target, Math.floor(pos));
+    const distance = Math.abs(target - pos);
+    const strength = distance < 1
+      ? Math.min(14, Math.max(5.3, rate * 2.8))
+      : Math.max(7.5, 12 - distance * 0.9);
+    settle(target, velocity / 4, strength);
+  }
+
+  hit.addEventListener("pointerup", release);
+  hit.addEventListener("pointercancel", release);
+
+  hit.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hovering = true;
+    clearTimeout(timer);
+    timer = 0;
+  });
+
+  hit.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hovering = false;
+    schedule(1500);
+  });
+
+  hit.addEventListener(
+    "wheel",
+    (event) => {
+      if (reduced.matches || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      if (drag) return;
+      halt();
+      if (!idle) measure();
+      const unit = event.deltaMode === 1 ? 100 / 3 : event.deltaMode === 2 ? innerHeight : 1;
+      const delta = event.deltaY * unit;
+      if (!delta) return;
+      pos += delta / line;
+      lead = Math.sign(delta);
+      queue();
+      clearTimeout(idle);
+      idle = window.setTimeout(() => {
+        idle = 0;
+        settle(lead > 0 ? Math.ceil(pos + 0.22) : Math.floor(pos - 0.22), 0, 13);
+      }, 50);
+    },
+    { passive: false },
+  );
+
+  reduced.addEventListener("change", () => {
+    if (reduced.matches) {
+      halt();
+      clearTimeout(idle);
+      idle = 0;
+      drag = undefined;
+      pos = Math.round(pos);
+      paint();
+      wrap();
+    }
+    schedule(1500);
+  });
+
+  document.addEventListener("visibilitychange", () => schedule(1500));
+
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting;
+    schedule(1500);
+  }).observe(slot);
+</script>
+
+<style>
+  h2 > span {
+    display: block;
+  }
+
+  .slot {
+    position: relative;
+    height: 1lh;
+  }
+
+  .summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wheel {
+    --r: 5.38em;
+    position: absolute;
+    top: -.5lh;
+    left: 0;
+    display: grid;
+    padding: .5lh 0 calc(5.6em - .5lh);
+    perspective: calc(6 * var(--r));
+    perspective-origin: 50% 1lh;
+    mask-image: linear-gradient(transparent .38lh, #000 .77lh, #000 calc(1lh + 1em), transparent);
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .axis,
+  .drum {
+    display: grid;
+    transform-style: preserve-3d;
+  }
+
+  .axis {
+    transform: translateZ(calc(-1 * var(--r)));
+  }
+
+  .row {
+    grid-area: 1 / 1;
+    color: var(--muted);
+    white-space: nowrap;
+    backface-visibility: hidden;
+    transform: rotateX(calc(var(--i) * -360deg / var(--n))) translateZ(var(--r));
+  }
+
+  .row > span {
+    display: block;
+    transition-property: none;
+  }
+
+  .on {
+    color: var(--accent);
+    transition: color 90ms ease-in-out 10ms;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .wheel[data-outgoing]::after {
+      content: attr(data-outgoing);
+      position: absolute;
+      top: .5lh;
+      left: 0;
+      color: var(--accent);
+      white-space: nowrap;
+      animation: depart 180ms ease-in forwards;
+    }
+
+    @keyframes depart {
+      to {
+        opacity: 0;
+        translate: 0 -.07lh;
+      }
+    }
+
+    .entering .row:nth-child(n + 2):nth-child(-n + 7) > span {
+      transition: opacity 1s, translate 1s, filter 1s;
+      transition-delay: calc(900ms + (var(--i) - 1) * 80ms);
+      transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+    }
+
+    @starting-style {
+      .entering .row:nth-child(n + 2):nth-child(-n + 7) > span {
+        opacity: 0;
+        translate: 12px 0;
+        filter: blur(3px);
+      }
+    }
+  }
+
+  .hit {
+    position: absolute;
+    top: .5lh;
+    left: 0;
+    width: 100%;
+    height: 6.15em;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .hit:active {
+    cursor: grabbing;
+  }
+
+  @media (max-height: 500px) {
+    .hit {
+      touch-action: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce), (scripting: none) {
+    .hit {
+      display: none;
+    }
+  }
+</style>

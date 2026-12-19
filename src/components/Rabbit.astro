@@ -1,0 +1,144 @@
+<svg class="logo rabbit" width="51" height="51" viewBox="0 0 1254 1254" aria-hidden="true">
+  <g transform="translate(627 627) scale(1.1459) translate(-609.52 -587.38)" fill-rule="evenodd">
+    <path d="M658.27 821.59C672.21 825.59 671.65 835.66 659 850C613 902 585 984 622 1037C669 1104 790 1111 877 1075C921 1057 941 1034 985 1031C1054 1027 1115 1014 1148 963C1175 922 1132 903 1103 863C1070 818 1053 728 921 698C900.23 693.49 895.77 684.89 900.99 667.81L883.77 662.55A70.37 70.37 0 0 1 746.58 633.84L728.7 631.75C728.05 637.28 723.78 639.54 718.29 637.53L710.04 660.07A72.86 72.86 0 0 1 664.9 798.52ZM987 839A53 53 0 1 1 881 839A53 53 0 1 1 987 839Z" />
+    <rect class="lid" x="868" y="760" width="132" height="100" />
+    <rect class="lid" x="868" y="838" width="132" height="80" />
+    <path class="ear" d="M718.29 637.53C714.51 636.15 710.15 632.75 706 627C677 585 648 536 619 505C569 448 521 405 449 373C384 344 313 334 252 340C201 342 151 356 113 371C79 384 59 402 63 430C66 455 111 511 153 560C211 628 278 690 340 735C395 775 468 800 543 809C585 814 619 817 649 820C652.6 820.31 655.69 820.85 658.27 821.59A96.86 96.86 0 0 0 718.29 637.53ZM263 537L334 440Q339 433 346 440L445 533Q449 537 453 531L480 491Q486 482 492 493L630.04 726.8Q637.24 739.72 622.39 735.52L534 642Q529 637 525 643L504 674Q501 679 495 673L436 611Q430 605 426 612L402 648Q397 655 391 649L264 546Q259 542 263 537Z" />
+    <path class="ear" d="M900.99 667.81C901.55 665.97 902.22 664.04 903 662C916 623 932 587 948 555C980 494 1005 431 1025 349C1040 291 1034 224 1027 182C1019 132 1008 91 984 81C964 72 942 87 924 99C825 161 751 245 710 330C668 414 672 488 709 580C715 595 722 609 727 622C728.51 625.89 729 629.18 728.7 631.75A88.37 88.37 0 0 0 900.99 667.81ZM895 287C907 319 916 353 917 397C920 470 908 522 899 557C882 613 864 662 851 694C827 658 806 624 793 589C774 540 778 495 785 459C800 386 836 342 895 287Z" />
+  </g>
+</svg>
+
+<script>
+  const rabbit = document.querySelector<SVGSVGElement>(".rabbit")!;
+  const [swept, upright] = rabbit.querySelectorAll(".ear");
+  const [upper, lower] = rabbit.querySelectorAll(".lid");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const pivots = new Map([[swept, [685, 728.5]], [upright, [816.5, 642]]]);
+  const lids = new Map([[upper, [760, .14]], [lower, [918, .175]]]);
+
+  let seen = false;
+  let earTimer = 0;
+  let blinkTimer = 0;
+  let earsUntil = 0;
+  let lidsUntil = -Infinity;
+  let blinkedAt = 0;
+  let calmUntil = 0;
+  let greeted = false;
+
+  const between = (min: number, max: number) => min + Math.random() * (max - min);
+  const chance = (odds: number) => Math.random() < odds;
+  const awake = () => seen && !reduced.matches && !document.hidden;
+
+  function flick(ear: Element, angle: number, twice: boolean, delay: number) {
+    const [x, y] = pivots.get(ear)!;
+    const turns = twice ? [0, 1, .18, .82, -.14, .04, 0] : [0, 1, -.2, .06, 0];
+    const offsets = twice ? [0, .13, .29, .43, .67, .85, 1] : [0, .21, .55, .82, 1];
+    const duration = twice ? between(780, 880) : between(500, 580);
+    ear.animate(turns.map((turn, i) => ({
+      offset: offsets[i],
+      easing: turn > .5 ? "cubic-bezier(.45, 0, .55, 1)" : "cubic-bezier(.25, .6, .3, 1)",
+      transform: `translate(${x}px, ${y}px) rotate(${turn * angle}deg) translate(${-x}px, ${-y}px)`,
+    })), { duration, delay });
+    earsUntil = Math.max(earsUntil, performance.now() + delay + duration);
+  }
+
+  function twitch(perk = false) {
+    if (performance.now() < earsUntil) return false;
+    const pick = Math.random();
+    const both = perk || pick > .7;
+    const sign = perk || chance(.5) ? 1 : -1;
+    const twice = !both && chance(.25);
+    if (both || pick < .45) flick(upright, (both ? sign : chance(.6) ? -1 : 1) * between(4, 6.5), twice, 0);
+    if (both || pick >= .45) flick(swept, (both ? sign * between(.65, .9) : chance(.6) ? 1 : -1) * between(3.5, 5.5), twice, both ? between(50, 110) : 0);
+    return true;
+  }
+
+  function blink(twice: boolean) {
+    if (performance.now() < lidsUntil) return false;
+    const shut = twice ? [0, 1, 1, 0, 0, 1, 1, 0] : [0, 1, 1, 0];
+    const offsets = twice ? [0, .18, .25, .45, .55, .73, .8, 1] : [0, .36, .5, 1];
+    const easings = ["cubic-bezier(.5, 0, .9, .5)", "linear", "cubic-bezier(.1, .5, .5, 1)", "linear"];
+    const duration = twice ? between(500, 560) : between(210, 250);
+    for (const [lid, [y, open]] of lids) {
+      lid.animate(shut.map((amount, i) => ({
+        offset: offsets[i],
+        easing: easings[i % 4],
+        transform: `translate(0px, ${y}px) scale(1, ${open + amount * (1 - open)}) translate(0px, ${-y}px)`,
+      })), duration);
+    }
+    lidsUntil = performance.now() + duration;
+    return true;
+  }
+
+  function nextBlink() {
+    blinkedAt = performance.now();
+    clearTimeout(blinkTimer);
+    blinkTimer = window.setTimeout(blinks, between(4000, 9000));
+  }
+
+  function blinks() {
+    blink(chance(.2));
+    nextBlink();
+  }
+
+  function ears() {
+    if (twitch() && chance(.3) && performance.now() - blinkedAt >= 4000 && blink(false)) nextBlink();
+    earTimer = window.setTimeout(ears, between(8000, 15000));
+  }
+
+  function greet() {
+    greeted = true;
+    if (performance.now() >= earsUntil) {
+      flick(upright, -6.5, false, 0);
+      calmUntil = earsUntil + 2000;
+    }
+    earTimer = window.setTimeout(ears, between(8000, 15000));
+  }
+
+  function settle() {
+    for (const animation of rabbit.getAnimations({ subtree: true })) animation.cancel();
+    earsUntil = calmUntil = 0;
+    lidsUntil = -Infinity;
+  }
+
+  function schedule() {
+    clearTimeout(earTimer);
+    clearTimeout(blinkTimer);
+    if (!awake()) return settle();
+    earTimer = window.setTimeout(greeted ? ears : greet, greeted ? between(8000, 15000) : 1000);
+    nextBlink();
+  }
+
+  rabbit.addEventListener("pointerenter", () => {
+    if (!awake() || performance.now() < calmUntil || !twitch(true)) return;
+    greeted = true;
+    if (performance.now() > lidsUntil + 1500) blink(false);
+    calmUntil = earsUntil + 2000;
+    schedule();
+  });
+
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting;
+    schedule();
+  }).observe(rabbit);
+
+  document.addEventListener("visibilitychange", schedule);
+  reduced.addEventListener("change", schedule);
+</script>
+
+<style>
+  .rabbit {
+    overflow: visible;
+    fill: #000;
+  }
+
+  .lid {
+    transform: scale(1, 0);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .rabbit {
+      fill: #fff;
+    }
+  }
+</style>

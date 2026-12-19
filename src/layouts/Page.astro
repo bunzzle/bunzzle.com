@@ -1,0 +1,83 @@
+---
+import { Font } from "astro:assets";
+import "../styles/global.css";
+
+interface Props {
+  notFound?: boolean;
+}
+
+const { notFound = false } = Astro.props;
+const title = notFound ? "Page not found · Bunzzle" : "Bunzzle · Self-hosted email delivery engine";
+const description = "Meet Bunzzle. A self-hosted email delivery engine. Take control of your email delivery, infrastructure, data, delivery queues and sending IPs.";
+const github = "https://github.com/bunzzle";
+const x = "https://x.com/bunzzledev";
+const organization = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Bunzzle",
+  url: Astro.site,
+  logo: new URL("/logo.png", Astro.site),
+  email: "hello@bunzzle.com",
+  sameAs: [github, x],
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07110e" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-mono" preload />
+    {notFound ? <meta name="robots" content="noindex" /> : (
+      <>
+        <link rel="canonical" href={Astro.site} />
+        <meta name="description" content={description} />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={Astro.site} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="Bunzzle rabbit and wordmark" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:site" content="@bunzzledev" />
+        <script type="application/ld+json" set:html={JSON.stringify(organization)} />
+      </>
+    )}
+  </head>
+  <body>
+    <header class="wordmark">Bunzzle</header>
+    <main>
+      <section class="panel brand">
+        <slot name="logo"><img class="logo" src="/favicon.svg?v=2" width="51" height="51" alt="" /></slot>
+        {notFound ? (
+          <>
+            <h1>404.<span>Page not found.</span></h1>
+            <a class="button" href="/">Back home</a>
+          </>
+        ) : (
+          <>
+            <h1>Meet Bunzzle.<span>A self-hosted email delivery engine.</span></h1>
+            <a class="button" href={github}>GitHub</a>
+          </>
+        )}
+      </section>
+      <slot />
+    </main>
+    <footer>
+      <span class="wordmark">Bunzzle</span>
+      <a href={github}>GitHub</a>
+      <a href={x} aria-label="Bunzzle on X">X</a>
+      <span class="copyright">© {new Date().getFullYear()}</span>
+    </footer>
+  </body>
+</html>
